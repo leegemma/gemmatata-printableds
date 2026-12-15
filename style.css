@@ -168,3 +168,5 @@ h2 { font-size: clamp(1.5rem, 3vw, 2.2rem); line-height: 1.2; letter-spacing: -.
   .featured .card-art { border-radius: .3rem .3rem 0 0; }
   .card-grid { grid-template-columns: 1fr; }
 }
+
+.footer-ad .adsbygoogle[data-ad-status="unfilled"] { display: none !important; }
