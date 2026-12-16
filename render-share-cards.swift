@@ -63,8 +63,40 @@ func titleLines(_ title: String, size: CGFloat, maxWidth: CGFloat) -> [String] {
     return rows
 }
 
+func renderCalendarPreview(asset: String, to destination: URL) {
+    let pdfURL = assets.appendingPathComponent(asset + ".pdf")
+    guard let document = CGPDFDocument(pdfURL as CFURL), let page = document.page(at: 1) else {
+        fatalError("Could not open the first PDF page: " + pdfURL.path)
+    }
+    let box = page.getBoxRect(.mediaBox)
+    precondition(page.rotationAngle == 0 && !box.isEmpty, "Expected an upright calendar PDF: " + asset)
+    let portrait = box.width < box.height
+    let previewWidth = portrait ? 1018 : 1440
+    let previewHeight = portrait ? 1440 : 1018
+    let canvas = CGContext(data: nil, width: previewWidth, height: previewHeight, bitsPerComponent: 8, bytesPerRow: 0,
+                           space: rgb, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+    canvas.setFillColor(color(0xFFFFFF))
+    canvas.fill(CGRect(x: 0, y: 0, width: previewWidth, height: previewHeight))
+
+    let scale = min(CGFloat(previewWidth) / box.width, CGFloat(previewHeight) / box.height)
+    canvas.translateBy(x: (CGFloat(previewWidth) - scale * box.width) / 2,
+                       y: (CGFloat(previewHeight) - scale * box.height) / 2)
+    canvas.scaleBy(x: scale, y: scale)
+    canvas.translateBy(x: -box.minX, y: -box.minY)
+    canvas.drawPDFPage(page)
+
+    let png = CGImageDestinationCreateWithURL(destination as CFURL, UTType.png.identifier as CFString, 1, nil)!
+    CGImageDestinationAddImage(png, canvas.makeImage()!, nil)
+    precondition(CGImageDestinationFinalize(png), "Could not write " + destination.path)
+}
+
 for card in cards {
+    let calendarSeries = card.slug.hasPrefix("planners-2027-") &&
+        (card.slug.hasSuffix("-ko") || card.slug.hasSuffix("-en"))
     let imageURL = assets.appendingPathComponent(card.asset + ".png")
+    if calendarSeries {
+        renderCalendarPreview(asset: card.asset, to: imageURL)
+    }
     let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil)!
     let image = CGImageSourceCreateImageAtIndex(source, 0, nil)!
     let canvas = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -95,8 +127,6 @@ for card in cards {
         CTLineDraw(value, canvas)
     }
 
-    let calendarSeries = card.slug.hasPrefix("planners-2027-") &&
-        (card.slug.hasSuffix("-ko") || card.slug.hasSuffix("-en"))
     // Naver crops wide link images around the center in narrow cards.
     let left: CGFloat = calendarSeries ? 135 : 62
     let badge = line("무료 PDF 다운로드", font: bold, size: 23, ink: color(0xA25442))

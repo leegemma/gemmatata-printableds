@@ -62,6 +62,7 @@ CALENDAR_DESIGNS = (
     (12, "날짜 원형", "원으로 표시된 날짜를 따라 기록하고 싶은 날을 표시해요.", "clay"),
 )
 CALENDAR_LANGUAGES = (("ko", "한글판"), ("en", "영문판"))
+CALENDAR_PREVIEW_VERSION = 2
 CALENDAR_FORMS = {
     language: [
         ("planners", f"2027-{number:02}-{language}", f"calendar-2027-{number:02}-{language}",
@@ -91,6 +92,7 @@ def write_page(path, title, description, image, active, content, *, show_ad=Fals
     elif path == "planners/weekly-planner/":
         image_title = "날짜 없는\n주간 플래너"
     SHARE_CARDS.append({"slug": share_slug, "title": CALENDAR_SHARE_TITLES.get(path, image_title), "asset": image})
+    image_version = f"?v={CALENDAR_PREVIEW_VERSION}" if path in CALENDAR_SHARE_TITLES else ""
     prefix = "../" * len(Path(path).parts)
     links = {"": "홈", **{key: label for key, (label, _) in CATEGORIES.items()}}
     nav_items = []
@@ -131,7 +133,7 @@ def write_page(path, title, description, image, active, content, *, show_ad=Fals
   <meta property="og:title" content="{full_title}">
   <meta property="og:description" content="{full_description}">
   <meta property="og:site_name" content="{BRAND}">
-  <meta property="og:image" content="{ORIGIN}assets/share/{share_slug}.jpg">
+  <meta property="og:image" content="{ORIGIN}assets/share/{share_slug}.jpg{image_version}">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -169,7 +171,8 @@ def write_page(path, title, description, image, active, content, *, show_ad=Fals
 def preview(prefix, asset, title, *, eager=False):
     loading = 'fetchpriority="high"' if eager else 'loading="lazy"'
     width, height = (1018, 1440) if asset in PORTRAIT_ASSETS else (1440, 1018)
-    return (f'<img class="paper" src="{prefix}assets/{asset}.png" alt="{escape(title)}" '
+    image_version = f"?v={CALENDAR_PREVIEW_VERSION}" if asset.startswith("calendar-2027-") else ""
+    return (f'<img class="paper" src="{prefix}assets/{asset}.png{image_version}" alt="{escape(title)}" '
             f'width="{width}" height="{height}" {loading}>')
 
 
