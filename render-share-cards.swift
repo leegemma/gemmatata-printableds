@@ -95,7 +95,10 @@ for card in cards {
         CTLineDraw(value, canvas)
     }
 
-    let left: CGFloat = 62
+    let calendarSeries = card.slug.hasPrefix("planners-2027-") &&
+        (card.slug.hasSuffix("-ko") || card.slug.hasSuffix("-en"))
+    // Naver crops wide link images around the center in narrow cards.
+    let left: CGFloat = calendarSeries ? 135 : 62
     let badge = line("무료 PDF 다운로드", font: bold, size: 23, ink: color(0xA25442))
     let badgeBox = CGRect(x: left, y: 452, width: ceil(inkBounds(badge).width) + 32, height: 41)
     canvas.setFillColor(color(0xF1DDD2))
@@ -103,7 +106,7 @@ for card in cards {
     canvas.fillPath()
     draw(badge, left: left + 16, centerY: badgeBox.midY)
 
-    let maxWidth: CGFloat = 425
+    let maxWidth: CGFloat = calendarSeries ? 372 : 425
     var size: CGFloat = 60
     var rows = titleLines(card.title, size: size, maxWidth: maxWidth)
     // Shorter type keeps long Korean words together.
