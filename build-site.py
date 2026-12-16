@@ -47,6 +47,38 @@ FORMS = [
 ]
 
 
+# Series number, layout name, practical difference, and preview color.
+CALENDAR_DESIGNS = (
+    (2, "세로 기본형", "세로로 긴 페이지에 한 달 일정을 한눈에 펼쳐요.", "mist"),
+    (3, "오른쪽 메모", "달력 오른쪽에 일정과 함께 기억해 둘 메모를 적어요.", "sand"),
+    (4, "주간 포커스", "달력 옆 주차별 칸에 이번 주의 우선순위를 적어요.", "sage"),
+    (5, "세이지 카드", "옅은 세이지색과 카드형 날짜 칸으로 한 달을 구분해요.", "sage"),
+    (6, "주말 강조", "토요일과 일요일을 색으로 구분해 주말 일정을 찾기 쉬워요.", "clay"),
+    (7, "앞뒤 달 미리보기", "전달과 다음 달 작은 달력으로 이어지는 일정을 확인해요.", "mist"),
+    (8, "도트 그리드", "날짜 칸에 점이 있어 글씨나 작은 표시를 정렬하기 편해요.", "sand"),
+    (9, "하단 체크리스트", "달력 아래에 할 일을 적고 하나씩 체크해요.", "clay"),
+    (10, "한 줄 일정표", "하루에 한 줄씩 일정이나 마감을 시간순으로 적어요.", "mist"),
+    (11, "월간 대시보드", "달력과 함께 이번 달 우선순위와 메모를 한 장에 모아요.", "sage"),
+    (12, "날짜 원형", "원으로 표시된 날짜를 따라 기록하고 싶은 날을 표시해요.", "clay"),
+)
+CALENDAR_LANGUAGES = (("ko", "한글판"), ("en", "영문판"))
+CALENDAR_FORMS = {
+    language: [
+        ("planners", f"2027-{number:02}-{language}", f"calendar-2027-{number:02}-{language}",
+         f"2027 달력 {number}탄 · {name} ({label})", description, 12, tone)
+        for number, name, description, tone in CALENDAR_DESIGNS
+    ]
+    for language, label in CALENDAR_LANGUAGES
+}
+PORTRAIT_ASSETS = {forms[0][2] for forms in CALENDAR_FORMS.values()}
+CALENDAR_SHARE_TITLES = {
+    f"planners/{slug}/": f"2027 달력 {number}탄 · {label}\n{name}"
+    for language, label in CALENDAR_LANGUAGES
+    for (number, name, _, _), (_, slug, *_rest) in zip(CALENDAR_DESIGNS, CALENDAR_FORMS[language])
+}
+FORMS += [form for forms in CALENDAR_FORMS.values() for form in forms]
+
+
 SHARE_CARDS = []
 
 
@@ -58,7 +90,7 @@ def write_page(path, title, description, image, active, content, *, show_ad=Fals
         image_title = "젬마타타의\n서식 서랍"
     elif path == "planners/weekly-planner/":
         image_title = "날짜 없는\n주간 플래너"
-    SHARE_CARDS.append({"slug": share_slug, "title": image_title, "asset": image})
+    SHARE_CARDS.append({"slug": share_slug, "title": CALENDAR_SHARE_TITLES.get(path, image_title), "asset": image})
     prefix = "../" * len(Path(path).parts)
     links = {"": "홈", **{key: label for key, (label, _) in CATEGORIES.items()}}
     nav_items = []
@@ -136,8 +168,9 @@ def write_page(path, title, description, image, active, content, *, show_ad=Fals
 
 def preview(prefix, asset, title, *, eager=False):
     loading = 'fetchpriority="high"' if eager else 'loading="lazy"'
+    width, height = (1018, 1440) if asset in PORTRAIT_ASSETS else (1440, 1018)
     return (f'<img class="paper" src="{prefix}assets/{asset}.png" alt="{escape(title)}" '
-            f'width="1440" height="1018" {loading}>')
+            f'width="{width}" height="{height}" {loading}>')
 
 
 def copy_button(url, title):
@@ -172,17 +205,17 @@ write_page("", BRAND + " | 무료 플래너와 기록표",
       </div>
     </section>''', show_ad=True, scripts=True)
 
-for category, (label, summary) in CATEGORIES.items():
-    entries = [form for form in FORMS if form[0] == category]
+def catalog_cards(entries, *, heading="h2"):
     cards = []
-    for _, slug, asset, name, description, pages, tone in entries:
+    for category, slug, asset, name, description, _, tone in entries:
         url = f"{category}/{slug}/"
+        portrait = " portrait-art" if asset in PORTRAIT_ASSETS else ""
         cards.append(f'''      <article class="card">
-        <a class="card-art {tone}" href="{slug}/" aria-label="{escape(name)} 서식 보기">
+        <a class="card-art {tone}{portrait}" href="{slug}/" aria-label="{escape(name)} 서식 보기">
           {preview("../", asset, "")}
         </a>
         <div class="card-copy">
-          <h2>{name}</h2>
+          <{heading}>{name}</{heading}>
           <p>{description}</p>
           <div class="actions">
             <a class="button primary" href="{slug}/">서식 보기</a>
@@ -190,25 +223,50 @@ for category, (label, summary) in CATEGORIES.items():
           </div>
         </div>
       </article>''')
+    return chr(10).join(cards)
+
+
+for category, (label, summary) in CATEGORIES.items():
+    entries = [form for form in FORMS if form[0] == category]
+    groups = ""
+    if category == "planners":
+        entries = [form for form in entries if form[1] in {"2027-calendar", "weekly-planner"}]
+        for language, version in CALENDAR_LANGUAGES:
+            groups += f'''
+      <section class="calendar-series" aria-labelledby="series-{language}">
+        <h2 id="series-{language}">2027 달력 시리즈 · {version}</h2>
+        <div class="card-grid">
+{catalog_cards(CALENDAR_FORMS[language], heading="h3")}
+        </div>
+      </section>'''
+    jump_links = ""
+    if groups:
+        jump_links = '''
+      <div class="actions">
+        <a class="button secondary" href="#series-ko">한글 달력 2~12탄</a>
+        <a class="button secondary" href="#series-en">영문 달력 2~12탄</a>
+      </div>'''
     write_page(f"{category}/", f"{label} | {BRAND}", summary, entries[0][2], category,
                f'''    <section class="catalog" aria-labelledby="category-title">
       <h1 id="category-title">{label}</h1>
-      <p class="intro">{summary}</p>
+      <p class="intro">{summary}</p>{jump_links}
       <div class="card-grid">
-{chr(10).join(cards)}
-      </div>
+{catalog_cards(entries)}
+      </div>{groups}
       <p class="visually-hidden" role="status" data-copy-status></p>
     </section>''', scripts=True)
 
 for category, slug, asset, name, description, pages, tone in FORMS:
     label = CATEGORIES[category][0]
+    orientation = "세로" if asset in PORTRAIT_ASSETS else "가로"
+    figure_class = " portrait-preview" if orientation == "세로" else ""
     url = f"{category}/{slug}/"
     pdf = f"../../assets/{asset}.pdf"
     previews = [(asset, "빈 양식" if category == "mandalart" else f"{name} 미리보기")]
     if category == "mandalart":
         previews.append(("mandalart-a4-page-2", "새해 목표 작성 예시"))
     figures = "\n".join(
-        f'''        <figure class="hero-art {tone}">
+        f'''        <figure class="hero-art {tone}{figure_class}">
           <a class="paper-link" href="{pdf}{f'#page={number}' if len(previews) > 1 else ''}" target="_blank" rel="noopener" aria-label="{escape(caption)} (새 탭)">
             {preview("../../", picture, "", eager=number == 1)}
           </a>
@@ -221,7 +279,7 @@ for category, slug, asset, name, description, pages, tone in FORMS:
       <a class="back-link" href="../">{label} 목록</a>
       <h1 id="form-title">{name}</h1>
       <p class="intro">{description}</p>
-      <p class="format">A4 가로 · {pages}페이지</p>
+      <p class="format">A4 {orientation} · {pages}페이지</p>
       <div class="actions">
         <a class="button primary" href="{pdf}" download>무료 PDF 다운로드</a>
         {copy_button(url, name)}
@@ -230,7 +288,7 @@ for category, slug, asset, name, description, pages, tone in FORMS:
       <div class="preview-grid">
 {figures}
       </div>
-      <p class="format print-guide">인쇄할 때는 A4 가로 · 실제 크기(100%)를 선택하세요. 아이패드에서는 PDF를 필기 앱으로 가져오세요.</p>
+      <p class="format print-guide">인쇄할 때는 A4 {orientation} · 실제 크기(100%)를 선택하세요. 아이패드에서는 PDF를 필기 앱으로 가져오세요.</p>
     </section>''', show_ad=True, scripts=True)
 
 if "--share-cards" in sys.argv:

@@ -77,8 +77,9 @@ for card in cards {
     canvas.setFillColor(color(0xE9DFCE))
     canvas.addPath(CGPath(roundedRect: panel, cornerWidth: 23, cornerHeight: 23, transform: nil))
     canvas.fillPath()
-    let sheetWidth: CGFloat = 566
-    let sheetHeight = sheetWidth * CGFloat(image.height) / CGFloat(image.width)
+    let aspect = CGFloat(image.width) / CGFloat(image.height)
+    let sheetWidth = min(566, 464 * aspect)
+    let sheetHeight = sheetWidth / aspect
     let sheet = CGRect(x: panel.midX - sheetWidth / 2, y: panel.midY - sheetHeight / 2,
                        width: sheetWidth, height: sheetHeight)
     canvas.saveGState()
