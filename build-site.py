@@ -1,4 +1,6 @@
 from html import escape
+import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -45,7 +47,18 @@ FORMS = [
 ]
 
 
+SHARE_CARDS = []
+
+
 def write_page(path, title, description, image, active, content, *, show_ad=False, scripts=False):
+    share_slug = path.strip("/").replace("/", "-") or "home"
+    share_title = title.split(" | ", 1)[0]
+    image_title = share_title.removesuffix(" 무료 PDF")
+    if not path:
+        image_title = "젬마타타의\n서식 서랍"
+    elif path == "planners/weekly-planner/":
+        image_title = "날짜 없는\n주간 플래너"
+    SHARE_CARDS.append({"slug": share_slug, "title": image_title, "asset": image})
     prefix = "../" * len(Path(path).parts)
     links = {"": "홈", **{key: label for key, (label, _) in CATEGORIES.items()}}
     nav_items = []
@@ -85,7 +98,12 @@ def write_page(path, title, description, image, active, content, *, show_ad=Fals
   <meta name="theme-color" content="#f8f8f3">
   <meta property="og:title" content="{full_title}">
   <meta property="og:description" content="{full_description}">
-  <meta property="og:image" content="{ORIGIN}assets/{image}.png">
+  <meta property="og:site_name" content="{BRAND}">
+  <meta property="og:image" content="{ORIGIN}assets/share/{share_slug}.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{escape(share_title)} 서식 미리보기">
   <meta property="og:url" content="{ORIGIN}{path}">
   <link rel="canonical" href="{ORIGIN}{path}">
   <link rel="stylesheet" href="{prefix}style.css">
@@ -214,3 +232,6 @@ for category, slug, asset, name, description, pages, tone in FORMS:
       </div>
       <p class="format print-guide">인쇄할 때는 A4 가로 · 실제 크기(100%)를 선택하세요. 아이패드에서는 PDF를 필기 앱으로 가져오세요.</p>
     </section>''', show_ad=True, scripts=True)
+
+if "--share-cards" in sys.argv:
+    print(json.dumps(SHARE_CARDS, ensure_ascii=False))
